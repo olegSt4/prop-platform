@@ -4,7 +4,7 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M5 implements Planning. It consumes forecasts, stores scaling decisions, publishes actionable resource plans, and records execution events. Infrastructure, Policy, Telemetry, Forecasting, and all three HTTP stubs are available. Gateway routing, scaling execution, and container deployment are later milestones.
+M6 implements Execution. It reserves operations, revalidates plans, updates the simulated Kubernetes deployment, verifies readiness, and publishes outcomes that Planning can consume. All six domain services and all three HTTP stubs are available. Gateway routing, container deployment, and full-system demo verification are later milestones.
 
 ## Technology baseline
 
@@ -47,7 +47,7 @@ Windows PowerShell:
 
 The default build runs `*Test` unit, smoke, and HTTP contract tests and packages one executable Boot JAR per module. These tests require no Docker, database, broker, or external HTTP service. To test just the stubs, run `./mvnw -pl stubs/kubernetes-stub,stubs/prometheus-stub,stubs/model-registry-stub test` on Ubuntu or use `.\mvnw.cmd` in place of `./mvnw` on Windows.
 
-With Docker execution and image pulls authorized, run `./mvnw -Pintegration verify` on Ubuntu or `.\mvnw.cmd -Pintegration verify` on Windows. The integration profile runs the PostgreSQL 17.12 and RabbitMQ Management 4.4.1 `*IT` suites using pinned image digests. The tests use local HTTP doubles for upstream calls.
+With Docker execution and image pulls authorized, run `./mvnw -Pintegration verify` on Ubuntu or `.\mvnw.cmd -Pintegration verify` on Windows. The integration profile runs the PostgreSQL 17.12 and RabbitMQ Management 4.4.1 `*IT` suites using pinned image digests. The tests use local HTTP doubles for upstream calls. Execution tests cover concurrent reservations, confirmed start and outcome events, readiness, mutation uncertainty, and broker redelivery.
 
 ## Run Telemetry and Forecasting locally
 
@@ -88,9 +88,30 @@ Planning verifies forecast freshness, current workload identity and authorizatio
 
 Each forecast ID has one saved decision. `REJECTED` and `NO_ACTION` require no publication. A `PLANNED` action expires at the earlier of 30 seconds after planning and the forecast validity limit. Only definitely unpublished plans can become `EXPIRED` locally. A matching execution start sets `EXECUTING`; a matching outcome can set `COMPLETED` or `FAILED` with or without a prior start. Terminal results are immutable.
 
-Planning consumes `forecast.created` from `planning.forecasts` and `execution.*` from `planning.execution` with one consumer and prefetch 1 per queue. It publishes persistent `ResourcePlanCreated` JSON to `prop.events` on `plan.created`. To test actionable planning against a standalone broker, provision the durable `execution.plans` destination and bind it to that routing key. Its dead-letter exchange is `prop.dlx`, with routing key `execution.plans` and a durable `execution.plans.dlq` destination. The integration suite declares this destination on its isolated RabbitMQ broker.
+Planning consumes `forecast.created` from `planning.forecasts` and `execution.*` from `planning.execution` with one consumer and prefetch 1 per queue. It publishes persistent `ResourcePlanCreated` JSON to `prop.events` on `plan.created`. The Execution service declares the durable destination for actionable plans. Start both services against the same RabbitMQ virtual host before triggering an actionable forecast.
 
-On retry, Planning checks the persisted decision first, records publication intent, and sends the same immutable event at most once per processing attempt. Each delivery cycle permits three attempts with 250 ms and 500 ms backoffs and a three-second confirm timeout per send. An uncertain event can be replayed after expiry. Invalid events, conflicts, and exhausted required publication go to the source queue's DLQ. A process crash between persistence, publication and confirmation can leave an unresolved plan. DLQ replay and crash reconciliation require explicit intervention. No scaling mutation runs in this milestone.
+On retry, Planning checks the persisted decision first, records publication intent, and sends the same immutable event at most once per processing attempt. Each delivery cycle permits three attempts with 250 ms and 500 ms backoffs and a three-second confirm timeout per send. An uncertain event can be replayed after expiry. Invalid events, conflicts, and exhausted required publication go to the source queue's DLQ. A process crash between persistence, publication and confirmation can leave an unresolved plan. DLQ replay and crash reconciliation require explicit intervention.
+
+## Run Execution locally
+
+Provision `execution_db` and a role restricted to that database. Set `PROP_DATABASE_URL`, `PROP_DATABASE_USERNAME`, and `PROP_DATABASE_PASSWORD` for the Execution process. Use the same RabbitMQ virtual host as Planning. Set `PROP_INFRASTRUCTURE_BASE_URL=http://127.0.0.1:18084`, `PROP_POLICY_BASE_URL=http://127.0.0.1:18085`, and `PROP_KUBERNETES_BASE_URL=http://127.0.0.1:18081` for the loopback ports in this README.
+
+```text
+java -jar services/execution-service/target/execution-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18089
+```
+
+| Method and path | Usage |
+|---|---|
+| GET `/api/v1/operations` | List operations. Optional `planId` and `workloadId` UUID filters combine with AND. |
+| GET `/api/v1/operations/{operationId}` | Read an operation's workload, target, status, reason, last observed replica state, and timestamps. |
+
+Execution reuses an existing operation before evaluating a new plan. PostgreSQL enforces one operation per plan and one `ACTIVE` operation per workload. A competing plan records its own `FAILED / CONFLICT` result. Execution rechecks expiry, registration, authorization, the current policy and target formula, live Kubernetes Stub state, and cooldown. A policy version change alone is allowed when the policy ID and settings match.
+
+Execution consumes `plan.created` from `execution.plans` with prefetch 1, and routes rejected or exhausted deliveries to `execution.plans.dlq` through `prop.dlx`. It publishes `execution.started`, `execution.completed`, and `execution.failed` to `prop.events`. Planning receives those events through its `execution.*` binding. Execution attempts the start event once. A confirmed, routed start and a final expiry check are required before setting the absolute replica target.
+
+Execution polls the Kubernetes Stub every second by default and requires desired and ready counts to match the target within 15 seconds. The readiness budget includes HTTP calls. Configure these timings with `PROP_READINESS_POLL_INTERVAL` and `PROP_READINESS_TIMEOUT`. The operation becomes `COMPLETED` or `FAILED` and releases its reservation before terminal publication. Terminal retries reuse the saved event ID and payload without another mutation.
+
+A lost scaling response can leave the Kubernetes Stub changed while the operation reports `SCALING_RESULT_UNKNOWN`. Execution preserves the last observed counts and requires manual investigation for an uncertain change. A crash can leave an active reservation or a terminal event awaiting confirmation. There is no automatic crash reconciliation or rollback.
 
 ## Run Infrastructure and Policy locally
 
@@ -156,4 +177,4 @@ Invalid requests, denied access, and unknown resources use `application/problem+
 
 ## Prototype limitations
 
-The forecast is a deterministic demonstration using synthetic metrics and topology as context. The planned scaling workflow will change simulated replica state. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.
+The forecast is a deterministic demonstration using synthetic metrics and topology as context. Execution changes simulated replica state through the Kubernetes Stub. Full-system Compose and demo verification are pending. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.
