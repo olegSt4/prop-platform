@@ -1,0 +1,30 @@
+# Build outputs
+target/
+*.class
+
+# IDE and editor metadata
+.idea/
+.vscode/
+.settings/
+.project
+.classpath
+*.iml
+*.swp
+*~
+
+# Local configuration, credentials and logs
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.yaml
+credentials/
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
