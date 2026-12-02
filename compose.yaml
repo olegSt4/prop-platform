@@ -1,0 +1,238 @@
+name: prop
+
+x-java: &java
+  mem_limit: 512m
+  restart: "no"
+  healthcheck:
+    test: ["CMD", "java", "-XX:ActiveProcessorCount=2", "-Xmx24m", "-cp", "/app", "HealthProbe"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 35s
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2"
+
+x-amqp-env: &amqp-env
+  PROP_RABBITMQ_HOST: rabbitmq
+  PROP_RABBITMQ_PORT: "5672"
+  SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-prop}
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in the local environment file}
+  SPRING_RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VHOST:-prop}
+
+services:
+  gateway:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: gateway
+    environment:
+      <<: *java-env
+    depends_on:
+      infrastructure-service:
+        condition: service_healthy
+      telemetry-service:
+        condition: service_healthy
+      forecasting-service:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+      planning-service:
+        condition: service_healthy
+      execution-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:8080"
+
+  infrastructure-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/infrastructure-service
+    environment:
+      <<: *java-env
+      PROP_DATABASE_URL: jdbc:postgresql://postgres:5432/infrastructure_db
+      PROP_DATABASE_USERNAME: infrastructure
+      PROP_DATABASE_PASSWORD: ${INFRASTRUCTURE_DB_PASSWORD:?Set INFRASTRUCTURE_DB_PASSWORD in the local environment file}
+      PROP_KUBERNETES_BASE_URL: http://kubernetes-stub:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kubernetes-stub:
+        condition: service_healthy
+
+  telemetry-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/telemetry-service
+    environment:
+      <<: *java-env
+      PROP_PROMETHEUS_BASE_URL: http://prometheus-stub:8080
+    depends_on:
+      prometheus-stub:
+        condition: service_healthy
+
+  forecasting-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/forecasting-service
+    environment:
+      <<: [*java-env, *amqp-env]
+      PROP_INFRASTRUCTURE_BASE_URL: http://infrastructure-service:8080
+      PROP_TELEMETRY_BASE_URL: http://telemetry-service:8080
+      PROP_MODEL_REGISTRY_BASE_URL: http://model-registry-stub:8080
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      infrastructure-service:
+        condition: service_healthy
+      telemetry-service:
+        condition: service_healthy
+      model-registry-stub:
+        condition: service_healthy
+      planning-service:
+        condition: service_healthy
+      execution-service:
+        condition: service_healthy
+
+  policy-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/policy-service
+    environment:
+      <<: *java-env
+      PROP_DATABASE_URL: jdbc:postgresql://postgres:5432/policy_db
+      PROP_DATABASE_USERNAME: policy
+      PROP_DATABASE_PASSWORD: ${POLICY_DB_PASSWORD:?Set POLICY_DB_PASSWORD in the local environment file}
+      PROP_INFRASTRUCTURE_BASE_URL: http://infrastructure-service:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      infrastructure-service:
+        condition: service_healthy
+
+  planning-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/planning-service
+    environment:
+      <<: [*java-env, *amqp-env]
+      PROP_DATABASE_URL: jdbc:postgresql://postgres:5432/planning_db
+      PROP_DATABASE_USERNAME: planning
+      PROP_DATABASE_PASSWORD: ${PLANNING_DB_PASSWORD:?Set PLANNING_DB_PASSWORD in the local environment file}
+      PROP_INFRASTRUCTURE_BASE_URL: http://infrastructure-service:8080
+      PROP_POLICY_BASE_URL: http://policy-service:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      infrastructure-service:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+
+  execution-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: services/execution-service
+    environment:
+      <<: [*java-env, *amqp-env]
+      PROP_DATABASE_URL: jdbc:postgresql://postgres:5432/execution_db
+      PROP_DATABASE_USERNAME: execution
+      PROP_DATABASE_PASSWORD: ${EXECUTION_DB_PASSWORD:?Set EXECUTION_DB_PASSWORD in the local environment file}
+      PROP_INFRASTRUCTURE_BASE_URL: http://infrastructure-service:8080
+      PROP_POLICY_BASE_URL: http://policy-service:8080
+      PROP_KUBERNETES_BASE_URL: http://kubernetes-stub:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      infrastructure-service:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+      kubernetes-stub:
+        condition: service_healthy
+
+  kubernetes-stub:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: stubs/kubernetes-stub
+    environment:
+      <<: *java-env
+
+  prometheus-stub:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: stubs/prometheus-stub
+    environment:
+      <<: *java-env
+
+  model-registry-stub:
+    <<: *java
+    build:
+      context: .
+      args:
+        MODULE: stubs/model-registry-stub
+    environment:
+      <<: *java-env
+
+  postgres:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in the local environment file}
+      INFRASTRUCTURE_DB_PASSWORD: ${INFRASTRUCTURE_DB_PASSWORD:?Set INFRASTRUCTURE_DB_PASSWORD in the local environment file}
+      POLICY_DB_PASSWORD: ${POLICY_DB_PASSWORD:?Set POLICY_DB_PASSWORD in the local environment file}
+      PLANNING_DB_PASSWORD: ${PLANNING_DB_PASSWORD:?Set PLANNING_DB_PASSWORD in the local environment file}
+      EXECUTION_DB_PASSWORD: ${EXECUTION_DB_PASSWORD:?Set EXECUTION_DB_PASSWORD in the local environment file}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52
+    hostname: rabbitmq
+    mem_limit: 768m
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-prop}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in the local environment file}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-prop}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

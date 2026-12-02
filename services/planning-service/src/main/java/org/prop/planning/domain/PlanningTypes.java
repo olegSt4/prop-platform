@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -68,6 +69,7 @@ public final class PlanningTypes {
 
     public record Policy(@NotNull UUID workloadId, @NotNull UUID policyId, @NotNull Long version,
                          @NotNull @Valid PolicySettings settings) {
+        @JsonIgnore
         public boolean isValid() {
             return version > 0 && settings.minReplicas() >= 1 && settings.maxReplicas() >= settings.minReplicas()
                     && Double.isFinite(settings.maxRpsPerReplica()) && settings.maxRpsPerReplica() > 0

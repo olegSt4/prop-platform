@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.prop.planning.application.InvalidEvent;
+import org.prop.planning.domain.DecisionEngine;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
@@ -32,6 +33,14 @@ class PlanningMessagingTest {
 
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules()
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+    @Test
+    void resourcePlanEventPolicyUsesOnlyTheApprovedWireFields() throws Exception {
+        var decision = new DecisionEngine().decide(forecast(450, NOW), policy(100, 0, true), READY, null, NOW);
+        var snapshot = json.readTree(json.writeValueAsBytes(ResourcePlanCreated.event(decision))).at("/payload/policy");
+        assertThat(snapshot.properties()).extracting(java.util.Map.Entry::getKey)
+                .containsExactlyInAnyOrder("workloadId", "policyId", "version", "settings");
+    }
 
     @Test
     void validatesEnvelopeWithoutTypeHeaders() throws Exception {

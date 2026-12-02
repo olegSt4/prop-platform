@@ -1,6 +1,59 @@
 spring:
   application:
     name: gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          http-client:
+            connect-timeout: 2s
+            read-timeout: 30s
+          routes:
+            - id: infrastructure-get
+              uri: ${prop.gateway.upstreams.infrastructure}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/clusters,/api/v1/workloads,/api/v1/workloads/{id},/api/v1/applications/{id}/topology
+            - id: infrastructure-post
+              uri: ${prop.gateway.upstreams.infrastructure}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/clusters
+            - id: telemetry-get
+              uri: ${prop.gateway.upstreams.telemetry}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/metrics/{workloadId}/window
+            - id: forecasting-post
+              uri: ${prop.gateway.upstreams.forecasting}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/forecasts/generate
+            - id: policy-get
+              uri: ${prop.gateway.upstreams.policy}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/policies/{workloadId}
+            - id: policy-post
+              uri: ${prop.gateway.upstreams.policy}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/policies
+            - id: policy-put-delete
+              uri: ${prop.gateway.upstreams.policy}
+              predicates:
+                - Method=PUT,DELETE
+                - Path=/api/v1/policies/{workloadId}
+            - id: planning-get
+              uri: ${prop.gateway.upstreams.planning}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/plans,/api/v1/plans/{id}
+            - id: execution-get
+              uri: ${prop.gateway.upstreams.execution}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/operations,/api/v1/operations/{id}
 server:
   port: 8080
 management:
@@ -8,3 +61,28 @@ management:
     web:
       exposure:
         include: health
+prop:
+  gateway:
+    upstreams:
+      infrastructure: ${PROP_INFRASTRUCTURE_BASE_URL:http://infrastructure-service:8080}
+      telemetry: ${PROP_TELEMETRY_BASE_URL:http://telemetry-service:8080}
+      forecasting: ${PROP_FORECASTING_BASE_URL:http://forecasting-service:8080}
+      policy: ${PROP_POLICY_BASE_URL:http://policy-service:8080}
+      planning: ${PROP_PLANNING_BASE_URL:http://planning-service:8080}
+      execution: ${PROP_EXECUTION_BASE_URL:http://execution-service:8080}
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
+    urls:
+      - name: infrastructure
+        url: /v3/api-docs/infrastructure
+      - name: telemetry
+        url: /v3/api-docs/telemetry
+      - name: forecasting
+        url: /v3/api-docs/forecasting
+      - name: policy
+        url: /v3/api-docs/policy
+      - name: planning
+        url: /v3/api-docs/planning
+      - name: execution
+        url: /v3/api-docs/execution

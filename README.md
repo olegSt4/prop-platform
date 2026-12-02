@@ -4,7 +4,64 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M6 implements Execution. It reserves operations, revalidates plans, updates the simulated Kubernetes deployment, verifies readiness, and publishes outcomes that Planning can consume. All six domain services and all three HTTP stubs are available. Gateway routing, container deployment, and full-system demo verification are later milestones.
+M7 assembles the six domain services, three external-system stubs, and the API Gateway with PostgreSQL and RabbitMQ in Docker Compose. The automatic workflow computes forecasts, plans replica changes, and applies and verifies them through the simulated Kubernetes API. The full acceptance suite and demo automation follow in M8.
+
+## Docker Compose
+
+Use Docker Engine or Docker Desktop in Linux-container mode with the Docker Compose plugin and BuildKit. The build uses the pinned Maven/Java 21 builder and Temurin runtime. Host Java and Maven are needed only for the optional host build below.
+
+Copy `.env.example` to `.env` and replace all six placeholder passwords with local demonstration values. Keep that file local. `RABBITMQ_USER` and `RABBITMQ_VHOST` default to `prop`. The same environment file must be used when restarting an existing deployment.
+
+```bash
+docker compose --parallel 1 -p prop build
+docker compose -p prop up --no-build -d --wait --wait-timeout 240
+docker compose -p prop ps
+```
+
+To enable direct fixture access, use the same project with the demo overlay after the base build.
+
+```bash
+docker compose -p prop -f compose.yaml -f compose.demo.yaml up --no-build -d --wait --wait-timeout 240
+```
+
+| Endpoint | Host address |
+|---|---|
+| Gateway | `http://127.0.0.1:18080` |
+| Swagger UI | `http://127.0.0.1:18080/swagger-ui/index.html` |
+| RabbitMQ Management | `http://127.0.0.1:15672` |
+| Kubernetes Stub, demo overlay | `http://127.0.0.1:18081` |
+| Prometheus Stub, demo overlay | `http://127.0.0.1:18082` |
+| Model Registry Stub, demo overlay | `http://127.0.0.1:18083` |
+
+All published ports bind to loopback. Inside the project bridge network, services resolve one another by Compose service name. The Gateway forwards the public operations and aggregates the six OpenAPI documents. Swagger sends requests to the Gateway origin.
+
+Ten Java health checks call Actuator on the container loopback interface. PostgreSQL checks the live TCP listener, and RabbitMQ checks its running node and listeners. Compose uses these health checks to gate dependencies during startup. Java containers have a 512 MiB memory limit and a 256 MiB JVM heap ceiling. PostgreSQL has a 512 MiB limit and RabbitMQ has a 768 MiB limit.
+
+PostgreSQL initializes `infrastructure_db`, `policy_db`, `planning_db`, and `execution_db` on a fresh volume. Each service owns its database through its own non-superuser login. Flyway runs in the owning service. Initialization scripts run only on an empty PostgreSQL volume. Updating the environment file alone leaves the credentials in existing volumes unchanged. RabbitMQ and PostgreSQL each use a project-scoped named volume.
+
+RabbitMQ uses `prop.events` (topic) and `prop.dlx` (direct). `planning.forecasts` receives `forecast.created`, `execution.plans` receives `plan.created`, and `planning.execution` receives `execution.*`. Each main queue dead-letters to its corresponding `.dlq` and has one consumer with prefetch 1.
+
+### E01 smoke test
+
+Use the demo overlay and a fresh fixture with order-service at desired/ready `2/2`. Send JSON requests with `Content-Type: application/json`. Use the Gateway for domain requests and the loopback stub addresses for fixtures.
+
+1. `POST /api/v1/clusters` with `{"clusterRef":"demo-cluster","name":"Demo cluster"}`. On a reused database, use the existing matching registration. Get `/api/v1/workloads` and read the UUID of `demo-cluster/shop/order-service`.
+2. `POST /api/v1/policies` with `{"workloadId":"<UUID>","settings":{"minReplicas":1,"maxReplicas":10,"maxRpsPerReplica":100,"cooldownSeconds":0,"enabled":true}}`. Use PUT on the existing policy's workload path on a reused database.
+3. `PUT http://127.0.0.1:18082/stub/v1/fixtures` with the body below. Verify the Kubernetes stub state before generating a forecast. Fixture resets are for isolated tests when operations are terminal.
+4. `POST /api/v1/forecasts/generate` with `{"workloadId":"<UUID>"}`. Expect HTTP 202, `PUBLISHED`, and predicted RPS 450. Save the returned correlation ID.
+5. Poll `GET /api/v1/plans?correlationId=<ID>` with a 60-second deadline. Expect a target of five and a terminal plan of `COMPLETED`. Read `GET /api/v1/operations?planId=<ID>` and confirm the related operation completed. Read `http://127.0.0.1:18081/stub/v1/clusters/demo-cluster/deployments/shop/order-service` and verify desired/ready counts of `5/5`.
+
+```json
+{"clusterRef":"demo-cluster","namespace":"shop","deploymentName":"order-service","rps":[200,250,300,350,400],"cpuPercent":[30,40,50,60,70],"networkBytesPerSecond":[10000,12000,14000,16000,18000],"sampleAgeSeconds":0,"spacingSeconds":60}
+```
+
+Shut down the project using the same Compose files and environment file used to start it. This command preserves the named volumes.
+
+```bash
+docker compose -p prop -f compose.yaml -f compose.demo.yaml down
+```
+
+The deployment is an academic prototype. PostgreSQL, RabbitMQ, the inter-service calls, and domain decisions are real. The Kubernetes, Prometheus, and model registry APIs use synthetic data and simulated state. Startup ordering is for local demonstration. The M7 health gate and E01 smoke test passed on Ubuntu 24.04 with Docker Engine 29.3.0 and Compose 5.1.0. Windows Docker Desktop runtime verification is `NOT_TESTED`.
 
 ## Technology baseline
 
