@@ -1,8 +1,25 @@
 spring:
   application:
     name: forecasting-service
+  rabbitmq:
+    host: ${PROP_RABBITMQ_HOST:rabbitmq}
+    port: ${PROP_RABBITMQ_PORT:5672}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    connection-timeout: 3s
+    template:
+      mandatory: true
+      retry:
+        enabled: false
 server:
   port: 8080
+prop:
+  infrastructure:
+    base-url: ${PROP_INFRASTRUCTURE_BASE_URL:http://infrastructure-service:8080}
+  model-registry:
+    base-url: ${PROP_MODEL_REGISTRY_BASE_URL:http://model-registry-stub:8080}
+  telemetry:
+    base-url: ${PROP_TELEMETRY_BASE_URL:http://telemetry-service:8080}
 management:
   endpoints:
     web:

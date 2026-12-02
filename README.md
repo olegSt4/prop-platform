@@ -4,11 +4,11 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M2 implements the Kubernetes, Prometheus, and Model Registry HTTP stubs. The Maven reactor still builds ten Spring Boot applications. The six domain services and Gateway remain skeletons. Domain workflows, gateway routes, and container deployment are later milestones.
+M4 implements Telemetry metric windows and manual Forecasting with confirmed RabbitMQ publication. Infrastructure cluster onboarding, workload discovery, live replica reads, Policy CRUD, and all three HTTP stubs are available. Gateway routing, Planning, Execution, and container deployment are later milestones.
 
 ## Technology baseline
 
-Java 21 LTS, Maven 3.9.16, Spring Boot 3.5.16, Spring Cloud 2025.0.3, Spring Cloud Gateway Server Web MVC 4.3.5, and Springdoc OpenAPI WebMVC UI 2.10.1. PostgreSQL 17.12 and RabbitMQ Management 4.4.1 are planned runtime dependencies. PostgreSQL JDBC 42.7.15 is the explicit security override. The parent and BOMs manage the other supported versions, including Flyway 11.7.2, Testcontainers 1.21.4, JUnit Jupiter 5.12.2, Mockito 5.17.0, and Surefire and Failsafe 3.5.6.
+Java 21 LTS, Maven 3.9.16, Spring Boot 3.5.16, Spring Cloud 2025.0.3, Spring Cloud Gateway Server Web MVC 4.3.5, and Springdoc OpenAPI WebMVC UI 2.10.1. The runtime infrastructure uses PostgreSQL 17.12 and RabbitMQ Management 4.4.1. PostgreSQL JDBC 42.7.15 is the explicit security override. The parent and BOMs manage the other supported versions, including Flyway 11.7.2, Testcontainers 1.21.4, JUnit Jupiter 5.12.2, Mockito 5.17.0, and Surefire and Failsafe 3.5.6.
 
 ## Modules
 
@@ -45,7 +45,62 @@ Windows PowerShell:
 .\mvnw.cmd clean verify
 ```
 
-The default build runs `*Test` unit, smoke, and stub HTTP contract tests and packages one executable Boot JAR per module. These tests require no Docker, database, broker, or external HTTP service. The opt-in `integration` profile is reserved for `*IT` tests requiring integration infrastructure. To test just the stubs, run `./mvnw -pl stubs/kubernetes-stub,stubs/prometheus-stub,stubs/model-registry-stub test` on Ubuntu or use `.\mvnw.cmd` in place of `./mvnw` on Windows.
+The default build runs `*Test` unit, smoke, and HTTP contract tests and packages one executable Boot JAR per module. These tests require no Docker, database, broker, or external HTTP service. To test just the stubs, run `./mvnw -pl stubs/kubernetes-stub,stubs/prometheus-stub,stubs/model-registry-stub test` on Ubuntu or use `.\mvnw.cmd` in place of `./mvnw` on Windows.
+
+With Docker execution and image pulls authorized, run `./mvnw -Pintegration verify` on Ubuntu or `.\mvnw.cmd -Pintegration verify` on Windows. The integration profile runs the PostgreSQL 17.12 and RabbitMQ Management 4.4.1 `*IT` suites using pinned image digests. The tests use local HTTP doubles for upstream calls.
+
+## Run Telemetry and Forecasting locally
+
+Start the Prometheus and Model Registry stubs and Infrastructure Service on the loopback ports shown below. For Telemetry, set `PROP_PROMETHEUS_BASE_URL=http://127.0.0.1:18082`. For Forecasting, set `PROP_INFRASTRUCTURE_BASE_URL=http://127.0.0.1:18084`, `PROP_TELEMETRY_BASE_URL=http://127.0.0.1:18086`, and `PROP_MODEL_REGISTRY_BASE_URL=http://127.0.0.1:18083`. Both services use two-second connect and five-second read timeouts for HTTP dependencies.
+
+Provide an accessible RabbitMQ 4.4.1 broker. Set `PROP_RABBITMQ_HOST` and `PROP_RABBITMQ_PORT` for the broker address, and supply its username, password, and optional virtual host using `SPRING_RABBITMQ_USERNAME`, `SPRING_RABBITMQ_PASSWORD`, and `SPRING_RABBITMQ_VIRTUAL_HOST`. Give the account permission to declare the forecast topology and publish to `prop.events`. Start both services after `clean verify`.
+
+```text
+java -jar services/telemetry-service/target/telemetry-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18086
+java -jar services/forecasting-service/target/forecasting-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18087
+```
+
+Register the demo cluster through Infrastructure and get the `order-service` workload UUID. Both services expose `/actuator/health`, `/v3/api-docs`, and `/swagger-ui/index.html`.
+
+| Service | Method and path | Usage |
+|---|---|---|
+| Telemetry | GET `/api/v1/metrics/{workloadId}/window` | Send `clusterRef=demo-cluster`, `namespace=shop`, and `deploymentName=order-service` as query parameters. Optional `sampleCount` defaults to 5 and accepts 2–60. Returns the workload UUID and validated timestamped samples. |
+| Forecasting | POST `/api/v1/forecasts/generate` | Send `{"workloadId":"<registered workload UUID>"}` as JSON. A routed, confirmed forecast returns 202 with `status: "PUBLISHED"`, correlation and forecast IDs, the workload UUID, and predicted RPS. |
+
+Telemetry preserves sample times and values and rejects windows with missing, future, or unordered samples, out-of-range metrics, or a newest sample more than 60 seconds old. Forecasting checks registration and current authorization, reads topology and model settings, and runs ordinary least squares independently on RPS, CPU and network throughput using the sample timestamps. The default model predicts 60 seconds after the newest sample. It clamps negative predictions to zero and CPU to 100% at the upper bound. Forecast validity ends at the earlier of the target time and 60 seconds after generation. The default order-service fixture forecasts 450 RPS.
+
+Forecasting declares `prop.events`, `prop.dlx`, `planning.forecasts`, and `planning.forecasts.dlq` when it connects to RabbitMQ. It publishes persistent JSON to `forecast.created`, with up to three attempts using the same event ID and JSON, 250 ms and 500 ms backoffs, and a three-second confirm timeout per attempt. A timeout or disconnect can leave publication uncertain. The API returns 503 in that case, and a client should avoid an automatic POST retry because each POST creates a separate forecast. The forecast queue can retain published events until a Planning consumer is available in a later milestone.
+
+## Run Infrastructure and Policy locally
+
+Provision separate PostgreSQL databases named `infrastructure_db` and `policy_db`, with a role for each service restricted to its own database. For each Java process set `PROP_DATABASE_URL` to that service's JDBC URL, `PROP_DATABASE_USERNAME` to its database role, and `PROP_DATABASE_PASSWORD` to the credential supplied outside the repository. Flyway applies each service's migration at startup, and Hibernate validates the schema. Neither service provisions the database or role.
+
+Start the Kubernetes stub as shown below. For the Infrastructure process set `PROP_KUBERNETES_BASE_URL=http://127.0.0.1:18081`. For the Policy process set `PROP_INFRASTRUCTURE_BASE_URL=http://127.0.0.1:18084`. Each dependency uses a two-second connect timeout and a five-second read timeout. Set environment variables separately for each process. Then start the services on different loopback ports.
+
+```text
+java -jar services/infrastructure-service/target/infrastructure-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18084
+java -jar services/policy-service/target/policy-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18085
+```
+
+Both services expose Actuator health, OpenAPI at `/v3/api-docs`, and Swagger UI at `/swagger-ui/index.html`. Call the services directly for this milestone.
+
+| Service | Method and path | Usage |
+|---|---|---|
+| Infrastructure | POST `/api/v1/clusters` | Register with `{"clusterRef":"demo-cluster","name":"Demo cluster"}`. Returns 201 after successful discovery. |
+| Infrastructure | GET `/api/v1/clusters` | List registered clusters. |
+| Infrastructure | GET `/api/v1/workloads` | List workloads with live counts. Optional `clusterId` and `applicationId` UUID filters combine with AND. |
+| Infrastructure | GET `/api/v1/workloads/{id}` | Read a registered workload and live desired and ready counts. |
+| Infrastructure | GET `/api/v1/applications/{id}/topology` | Read application identities and saved dependency edges. |
+| Policy | POST `/api/v1/policies` | Create with `workloadId` from Infrastructure and the settings object below. Returns 201. |
+| Policy | GET `/api/v1/policies/{workloadId}` | Read the policy and its version. |
+| Policy | PUT `/api/v1/policies/{workloadId}` | Replace settings using only the settings object. The policy ID stays stable and the version increments. |
+| Policy | DELETE `/api/v1/policies/{workloadId}` | Delete the policy, returning 204. Recreating it assigns a new policy ID. |
+
+```json
+{"workloadId":"<UUID from workload.identity.workloadId>","settings":{"minReplicas":1,"maxReplicas":10,"maxRpsPerReplica":100,"cooldownSeconds":60,"enabled":true}}
+```
+
+Registration stores cluster, application, workload, and topology data in one transaction after access and discovery checks. Workload reads depend on current Kubernetes stub state. Policy creation verifies the workload through Infrastructure and stores the workload UUID locally. Duplicate cluster registrations or policies return `409 ALREADY_EXISTS`. Invalid policy settings return `422 INVALID_POLICY`. Disabled policies can be stored, read, and updated. M3 has no scaling workflow that acts on them.
 
 ## Run the stubs locally
 
@@ -74,10 +129,10 @@ Each stub exposes `/actuator/health`, `/v3/api-docs`, and `/swagger-ui/index.htm
 
 In namespace `shop`, the initial desired and ready counts are 2/2 for order-service, 1/1 for payment-service, and 2/2 for inventory-service. A changed desired count takes effect immediately. Ready replicas catch up after three seconds by default, without blocking the request. Repeating a target preserves the original deadline. A readiness failure retains the prior ready count. Kubernetes fixture requests include `clusterRef`, `namespace`, `deploymentName`, `desiredReplicas`, `readyReplicas`, `readinessDelaySeconds`, and `failReadiness`.
 
-Prometheus seeds each demo workload with RPS 200, 250, 300, 350, and 400, CPU 30%, 40%, 50%, 60%, and 70%, and network throughput from 10,000 to 18,000 bytes/s in steps of 2,000. The newest default sample uses the current UTC time and earlier samples are 60 seconds apart. Fixture requests include `clusterRef`, `namespace`, `deploymentName`, the arrays `rps`, `cpuPercent`, and `networkBytesPerSecond`, and the integers `sampleAgeSeconds` and `spacingSeconds`. For example, a sample age of 61 seconds produces stale data for Telemetry validation in a later milestone. Query counts must be from 2 to 60 and fit the stored fixture.
+Prometheus seeds each demo workload with RPS 200, 250, 300, 350, and 400, CPU 30%, 40%, 50%, 60%, and 70%, and network throughput from 10,000 to 18,000 bytes/s in steps of 2,000. The newest default sample uses the current UTC time and earlier samples are 60 seconds apart. Fixture requests include `clusterRef`, `namespace`, `deploymentName`, the arrays `rps`, `cpuPercent`, and `networkBytesPerSecond`, and the integers `sampleAgeSeconds` and `spacingSeconds`. A sample age of 61 seconds makes Telemetry return `422 INVALID_METRICS`. Query counts must be from 2 to 60 and fit the stored fixture.
 
 Invalid requests, denied access, and unknown resources use `application/problem+json` with codes `INVALID_REQUEST`, `ACCESS_DENIED`, and `NOT_FOUND`, respectively. Kubernetes and Prometheus fixture changes are in memory and reset at restart.
 
 ## Prototype limitations
 
-The planned forecast is a deterministic demonstration, and scaling changes simulated replica state. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.
+The forecast is a deterministic demonstration using synthetic metrics and topology as context. The planned scaling workflow will change simulated replica state. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.

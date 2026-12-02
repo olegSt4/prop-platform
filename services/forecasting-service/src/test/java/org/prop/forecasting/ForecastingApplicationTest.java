@@ -1,17 +1,22 @@
 package org.prop.forecasting;
 
 import org.junit.jupiter.api.Test;
+import org.prop.forecasting.integration.messaging.ForecastPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.autoconfigure.exclude="
         + "org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration")
 class ForecastingApplicationTest {
+
+    @MockitoBean
+    private ForecastPublisher publisher;
 
     @Autowired
     private Environment environment;

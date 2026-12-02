@@ -3,6 +3,9 @@ spring:
     name: telemetry-service
 server:
   port: 8080
+prop:
+  prometheus:
+    base-url: ${PROP_PROMETHEUS_BASE_URL:http://prometheus-stub:8080}
 management:
   endpoints:
     web:

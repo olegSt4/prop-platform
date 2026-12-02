@@ -1,8 +1,24 @@
 spring:
+  datasource:
+    url: ${PROP_DATABASE_URL:jdbc:postgresql://postgres:5432/infrastructure_db}
+    username: ${PROP_DATABASE_USERNAME:}
+    password: ${PROP_DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   application:
     name: infrastructure-service
 server:
   port: 8080
+prop:
+  kubernetes:
+    base-url: ${PROP_KUBERNETES_BASE_URL:http://kubernetes-stub:8080}
+    connect-timeout: 2s
+    read-timeout: 5s
 management:
   endpoints:
     web:

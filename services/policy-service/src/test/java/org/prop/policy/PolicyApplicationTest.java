@@ -1,11 +1,13 @@
 package org.prop.policy;
 
 import org.junit.jupiter.api.Test;
+import org.prop.policy.persistence.PolicyStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,6 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         + ",org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"
         + ",org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration")
 class PolicyApplicationTest {
+
+    @MockitoBean
+    private PolicyStore store;
 
     @Autowired
     private Environment environment;
