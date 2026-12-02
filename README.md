@@ -4,7 +4,7 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M1 provides the Maven reactor, ten Spring Boot entry points, Actuator health support, and application-context smoke tests. Each application is configured for port 8080 inside its own runtime. The smoke tests run without PostgreSQL, RabbitMQ, Docker, or HTTP dependencies. Domain workflows, gateway routes, external stub behavior, and container deployment are later milestones.
+M2 implements the Kubernetes, Prometheus, and Model Registry HTTP stubs. The Maven reactor still builds ten Spring Boot applications. The six domain services and Gateway remain skeletons. Domain workflows, gateway routes, and container deployment are later milestones.
 
 ## Technology baseline
 
@@ -45,7 +45,38 @@ Windows PowerShell:
 .\mvnw.cmd clean verify
 ```
 
-The default build runs `*Test` unit and smoke tests and packages one executable Boot JAR per module. The opt-in `integration` profile is reserved for `*IT` tests requiring integration infrastructure.
+The default build runs `*Test` unit, smoke, and stub HTTP contract tests and packages one executable Boot JAR per module. These tests require no Docker, database, broker, or external HTTP service. The opt-in `integration` profile is reserved for `*IT` tests requiring integration infrastructure. To test just the stubs, run `./mvnw -pl stubs/kubernetes-stub,stubs/prometheus-stub,stubs/model-registry-stub test` on Ubuntu or use `.\mvnw.cmd` in place of `./mvnw` on Windows.
+
+## Run the stubs locally
+
+After `clean verify`, run each JAR in a separate terminal on Java 21. All stubs default to port 8080. The arguments below provide separate loopback ports for running them together.
+
+```text
+java -jar stubs/kubernetes-stub/target/kubernetes-stub-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18081
+java -jar stubs/prometheus-stub/target/prometheus-stub-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18082
+java -jar stubs/model-registry-stub/target/model-registry-stub-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18083
+```
+
+Each stub exposes `/actuator/health`, `/v3/api-docs`, and `/swagger-ui/index.html`. Fixture controls are for local tests and demonstrations. Reset fixtures only when no scaling operation is active.
+
+| Stub | Method and path | Behavior |
+|---|---|---|
+| Kubernetes | GET `/stub/v1/clusters/{clusterRef}/access` | `demo-cluster` returns `{"authorized":true}`. The synthetic `demo-denied-cluster` returns 403. |
+| Kubernetes | GET `/stub/v1/clusters/{clusterRef}/deployments` | Lists the cluster's deployments and their current desired and ready counts. |
+| Kubernetes | GET `/stub/v1/clusters/{clusterRef}/topology` | Returns application `online-store` and edges from order-service to payment-service and inventory-service. |
+| Kubernetes | GET `/stub/v1/clusters/{clusterRef}/deployments/{namespace}/{name}` | Returns one deployment and its current state. |
+| Kubernetes | PUT `/stub/v1/clusters/{clusterRef}/deployments/{namespace}/{name}/replicas` | Accepts `{"desiredReplicas":5}` and returns the deployment after setting the absolute target. |
+| Kubernetes | PUT `/stub/v1/fixtures` | Sets desired and ready counts, readiness delay, and failure mode for a known deployment. Returns 204. |
+| Prometheus | GET `/stub/v1/metrics` | Takes `clusterRef`, `namespace`, `deploymentName`, and optional `sampleCount` (default 5). Returns an object containing the latest N aligned samples in ascending timestamp order. |
+| Prometheus | PUT `/stub/v1/fixtures` | Replaces the three aligned series, sample age, and spacing for a known deployment. Returns 204. |
+| Kubernetes and Prometheus | POST `/stub/v1/fixtures/reset` | Restores that stub's defaults. Returns 204. |
+| Model Registry | GET `/stub/v1/models/active` | Returns `linear-trend-model` version `1.0.0`, type `LINEAR_TREND`, and parameters `windowSize=5` and `forecastHorizonSeconds=60`. |
+
+In namespace `shop`, the initial desired and ready counts are 2/2 for order-service, 1/1 for payment-service, and 2/2 for inventory-service. A changed desired count takes effect immediately. Ready replicas catch up after three seconds by default, without blocking the request. Repeating a target preserves the original deadline. A readiness failure retains the prior ready count. Kubernetes fixture requests include `clusterRef`, `namespace`, `deploymentName`, `desiredReplicas`, `readyReplicas`, `readinessDelaySeconds`, and `failReadiness`.
+
+Prometheus seeds each demo workload with RPS 200, 250, 300, 350, and 400, CPU 30%, 40%, 50%, 60%, and 70%, and network throughput from 10,000 to 18,000 bytes/s in steps of 2,000. The newest default sample uses the current UTC time and earlier samples are 60 seconds apart. Fixture requests include `clusterRef`, `namespace`, `deploymentName`, the arrays `rps`, `cpuPercent`, and `networkBytesPerSecond`, and the integers `sampleAgeSeconds` and `spacingSeconds`. For example, a sample age of 61 seconds produces stale data for Telemetry validation in a later milestone. Query counts must be from 2 to 60 and fit the stored fixture.
+
+Invalid requests, denied access, and unknown resources use `application/problem+json` with codes `INVALID_REQUEST`, `ACCESS_DENIED`, and `NOT_FOUND`, respectively. Kubernetes and Prometheus fixture changes are in memory and reset at restart.
 
 ## Prototype limitations
 
