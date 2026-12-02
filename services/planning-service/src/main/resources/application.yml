@@ -1,8 +1,40 @@
 spring:
   application:
     name: planning-service
+  datasource:
+    url: ${PROP_DATABASE_URL:jdbc:postgresql://postgres:5432/planning_db}
+    username: ${PROP_DATABASE_USERNAME:planning}
+    password: ${PROP_DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  rabbitmq:
+    host: ${PROP_RABBITMQ_HOST:rabbitmq}
+    port: ${PROP_RABBITMQ_PORT:5672}
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+      retry:
+        enabled: false
+    listener:
+      simple:
+        acknowledge-mode: auto
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: false
 server:
   port: 8080
+prop:
+  infrastructure:
+    base-url: ${PROP_INFRASTRUCTURE_BASE_URL:http://infrastructure-service:8080}
+  policy:
+    base-url: ${PROP_POLICY_BASE_URL:http://policy-service:8080}
 management:
   endpoints:
     web:

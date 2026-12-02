@@ -4,7 +4,7 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M4 implements Telemetry metric windows and manual Forecasting with confirmed RabbitMQ publication. Infrastructure cluster onboarding, workload discovery, live replica reads, Policy CRUD, and all three HTTP stubs are available. Gateway routing, Planning, Execution, and container deployment are later milestones.
+M5 implements Planning. It consumes forecasts, stores scaling decisions, publishes actionable resource plans, and records execution events. Infrastructure, Policy, Telemetry, Forecasting, and all three HTTP stubs are available. Gateway routing, scaling execution, and container deployment are later milestones.
 
 ## Technology baseline
 
@@ -69,7 +69,28 @@ Register the demo cluster through Infrastructure and get the `order-service` wor
 
 Telemetry preserves sample times and values and rejects windows with missing, future, or unordered samples, out-of-range metrics, or a newest sample more than 60 seconds old. Forecasting checks registration and current authorization, reads topology and model settings, and runs ordinary least squares independently on RPS, CPU and network throughput using the sample timestamps. The default model predicts 60 seconds after the newest sample. It clamps negative predictions to zero and CPU to 100% at the upper bound. Forecast validity ends at the earlier of the target time and 60 seconds after generation. The default order-service fixture forecasts 450 RPS.
 
-Forecasting declares `prop.events`, `prop.dlx`, `planning.forecasts`, and `planning.forecasts.dlq` when it connects to RabbitMQ. It publishes persistent JSON to `forecast.created`, with up to three attempts using the same event ID and JSON, 250 ms and 500 ms backoffs, and a three-second confirm timeout per attempt. A timeout or disconnect can leave publication uncertain. The API returns 503 in that case, and a client should avoid an automatic POST retry because each POST creates a separate forecast. The forecast queue can retain published events until a Planning consumer is available in a later milestone.
+Forecasting declares `prop.events`, `prop.dlx`, `planning.forecasts`, and `planning.forecasts.dlq` when it connects to RabbitMQ. It publishes persistent JSON to `forecast.created`, with up to three attempts using the same event ID and JSON, 250 ms and 500 ms backoffs, and a three-second confirm timeout per attempt. A timeout or disconnect can leave publication uncertain. The API returns 503 in that case, and a client should avoid an automatic POST retry because each POST creates a separate forecast.
+
+## Run Planning locally
+
+Provision a separate PostgreSQL database named `planning_db` and a role restricted to that database. For the Planning process, set `PROP_DATABASE_URL`, `PROP_DATABASE_USERNAME`, and `PROP_DATABASE_PASSWORD`. Flyway creates the Planning tables at startup and Hibernate validates them. Set `PROP_INFRASTRUCTURE_BASE_URL=http://127.0.0.1:18084` and `PROP_POLICY_BASE_URL=http://127.0.0.1:18085`. Use the RabbitMQ host, port, credentials, and optional virtual host described above. Planning and Forecasting must use the same broker virtual host.
+
+```text
+java -jar services/planning-service/target/planning-service-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18088
+```
+
+| Method and path | Usage |
+|---|---|
+| GET `/api/v1/plans` | List plans. Optional `correlationId` and `workloadId` UUID filters combine with AND. Use the correlation ID returned by Forecasting to find a decision. An empty list is possible while the event is being processed. |
+| GET `/api/v1/plans/{planId}` | Read the plan, forecast, policy and expected-state snapshots, warnings, timestamps and publication state. |
+
+Planning verifies forecast freshness, current workload identity and authorization, topology membership, and an enabled policy. It divides predicted RPS by the policy capacity per replica, rounds up, and clamps to the replica bounds. A requirement above the ceiling produces `CAPACITY_LIMIT_REACHED` even when no action is needed. Planning defers if desired and ready replicas differ, if the target is already met, or while cooldown from the latest successful execution is active.
+
+Each forecast ID has one saved decision. `REJECTED` and `NO_ACTION` require no publication. A `PLANNED` action expires at the earlier of 30 seconds after planning and the forecast validity limit. Only definitely unpublished plans can become `EXPIRED` locally. A matching execution start sets `EXECUTING`; a matching outcome can set `COMPLETED` or `FAILED` with or without a prior start. Terminal results are immutable.
+
+Planning consumes `forecast.created` from `planning.forecasts` and `execution.*` from `planning.execution` with one consumer and prefetch 1 per queue. It publishes persistent `ResourcePlanCreated` JSON to `prop.events` on `plan.created`. To test actionable planning against a standalone broker, provision the durable `execution.plans` destination and bind it to that routing key. Its dead-letter exchange is `prop.dlx`, with routing key `execution.plans` and a durable `execution.plans.dlq` destination. The integration suite declares this destination on its isolated RabbitMQ broker.
+
+On retry, Planning checks the persisted decision first, records publication intent, and sends the same immutable event at most once per processing attempt. Each delivery cycle permits three attempts with 250 ms and 500 ms backoffs and a three-second confirm timeout per send. An uncertain event can be replayed after expiry. Invalid events, conflicts, and exhausted required publication go to the source queue's DLQ. A process crash between persistence, publication and confirmation can leave an unresolved plan. DLQ replay and crash reconciliation require explicit intervention. No scaling mutation runs in this milestone.
 
 ## Run Infrastructure and Policy locally
 
