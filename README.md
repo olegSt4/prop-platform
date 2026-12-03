@@ -4,7 +4,7 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-M7 assembles the six domain services, three external-system stubs, and the API Gateway with PostgreSQL and RabbitMQ in Docker Compose. The automatic workflow computes forecasts, plans replica changes, and applies and verifies them through the simulated Kubernetes API. The full acceptance suite and demo automation follow in M8.
+The six domain services, three external-system stubs, and API Gateway run with PostgreSQL and RabbitMQ in Docker Compose. The workflow computes forecasts, plans replica changes, and applies and verifies them through the simulated Kubernetes API. M8 adds the E01–E10 acceptance scripts and a live AMQP audit utility.
 
 ## Docker Compose
 
@@ -41,19 +41,29 @@ PostgreSQL initializes `infrastructure_db`, `policy_db`, `planning_db`, and `exe
 
 RabbitMQ uses `prop.events` (topic) and `prop.dlx` (direct). `planning.forecasts` receives `forecast.created`, `execution.plans` receives `plan.created`, and `planning.execution` receives `execution.*`. Each main queue dead-letters to its corresponding `.dlq` and has one consumer with prefetch 1.
 
-### E01 smoke test
+### Run the acceptance demonstration
 
-Use the demo overlay and a fresh fixture with order-service at desired/ready `2/2`. Send JSON requests with `Content-Type: application/json`. Use the Gateway for domain requests and the loopback stub addresses for fixtures.
+Use a healthy deployment with the demo overlay. Reserve it for one demonstration at a time and wait for active operations to finish before running. Bash requires Bash, curl, jq, and GNU date on Ubuntu. The Windows version uses PowerShell 7 and its built-in HTTP and JSON commands.
 
-1. `POST /api/v1/clusters` with `{"clusterRef":"demo-cluster","name":"Demo cluster"}`. On a reused database, use the existing matching registration. Get `/api/v1/workloads` and read the UUID of `demo-cluster/shop/order-service`.
-2. `POST /api/v1/policies` with `{"workloadId":"<UUID>","settings":{"minReplicas":1,"maxReplicas":10,"maxRpsPerReplica":100,"cooldownSeconds":0,"enabled":true}}`. Use PUT on the existing policy's workload path on a reused database.
-3. `PUT http://127.0.0.1:18082/stub/v1/fixtures` with the body below. Verify the Kubernetes stub state before generating a forecast. Fixture resets are for isolated tests when operations are terminal.
-4. `POST /api/v1/forecasts/generate` with `{"workloadId":"<UUID>"}`. Expect HTTP 202, `PUBLISHED`, and predicted RPS 450. Save the returned correlation ID.
-5. Poll `GET /api/v1/plans?correlationId=<ID>` with a 60-second deadline. Expect a target of five and a terminal plan of `COMPLETED`. Read `GET /api/v1/operations?planId=<ID>` and confirm the related operation completed. Read `http://127.0.0.1:18081/stub/v1/clusters/demo-cluster/deployments/shop/order-service` and verify desired/ready counts of `5/5`.
-
-```json
-{"clusterRef":"demo-cluster","namespace":"shop","deploymentName":"order-service","rps":[200,250,300,350,400],"cpuPercent":[30,40,50,60,70],"networkBytesPerSecond":[10000,12000,14000,16000,18000],"sampleAgeSeconds":0,"spacingSeconds":60}
+```bash
+bash scripts/demo.sh all
+bash scripts/demo.sh E08 --timeout 60 --http-timeout 8 --poll 1
 ```
+
+```powershell
+pwsh -File scripts/demo.ps1 -Scenario all
+pwsh -File scripts/demo.ps1 -Scenario E08 -Timeout 60 -HttpTimeout 8 -Poll 1
+```
+
+Both scripts use the approved Gateway and stub loopback ports by default. Override them with `PROP_DEMO_GATEWAY_URL`, `PROP_DEMO_KUBERNETES_URL`, `PROP_DEMO_PROMETHEUS_URL`, and `PROP_DEMO_MODEL_REGISTRY_URL` or the corresponding command options. Bash `--help` lists its options. The PowerShell options are `-Gateway`, `-Kubernetes`, `-Prometheus`, `-ModelRegistry`, and `-EvidenceDir`, in addition to the scenario and timing options above.
+
+The scripts reuse matching registration, discover UUIDs, create or update the workload policy, and replace the specific order-service fixtures after checking for in-flight work. They preserve the database history and broker queues and DLQs. E08 waits for any earlier cooldown to elapse, executes the approved 5/5 → 2/2 prerequisite under the 60-second policy, and uses that same policy for the cooldown assertion.
+
+Console output includes fixtures, policy, forecast and correlation IDs, observed decisions and operation outcomes, final replica counts, and a timed PASS or FAIL for each case. Reports go to a unique directory under `docs/evidence/` with `results.json`, `summary.md`, and `http.jsonl`. On failure, later cases are marked `NOT RUN`. Inspect the Gateway and project-scoped logs, then use the recorded correlation ID to check the plan and operation. A timeout or uncertain forecast POST requires inspection before attempting a new forecast.
+
+For live AMQP evidence on an authorized local demo deployment, `python3 scripts/demo-audit.py --env-file .env all` runs the Bash suite while auditing copies routed to a dedicated short-lived queue. It removes only that audit queue. The local broker login remains in memory. No application queue or DLQ is consumed by this utility.
+
+M8 verification on Ubuntu 24.04 passed E01–E10, validated 28 live AMQP messages, and passed 161 non-Docker tests and 41 Testcontainers cases. All ten executable JARs were verified. PowerShell 7 was unavailable on the verification host. PowerShell syntax and runtime and Windows Docker Desktop remain `NOT_TESTED`. See [the laboratory testing summary](TESTING-SUMMARY.md) for the test boundaries, evidence, and the M7 wire-format finding.
 
 Shut down the project using the same Compose files and environment file used to start it. This command preserves the named volumes.
 
