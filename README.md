@@ -4,7 +4,15 @@ Proactive Resource Orchestration Platform is an academic proof of concept for La
 
 ## Current status
 
-The six domain services, three external-system stubs, and API Gateway run with PostgreSQL and RabbitMQ in Docker Compose. The workflow computes forecasts, plans replica changes, and applies and verifies them through the simulated Kubernetes API. M8 adds the E01–E10 acceptance scripts and a live AMQP audit utility.
+The six domain services, three external-system stubs, and API Gateway run with PostgreSQL and RabbitMQ in Docker Compose. The workflow computes forecasts, plans replica changes, and applies and verifies them through the simulated Kubernetes API. M8 verified all ten Bash acceptance cases and the live AMQP contracts on Ubuntu. M9 adds the final delivery documentation and separates the earlier runtime evidence from the final source verification.
+
+| Delivery material | Contents |
+|---|---|
+| [Architecture](ARCHITECTURE.md) | Service ownership, communication, and six Mermaid diagrams |
+| [Demonstration guide](DEMO-GUIDE.md) | Startup, scenario walkthrough, and shutdown |
+| [Windows handover](HANDOVER.md) | Source transfer, personal laptop setup, and troubleshooting |
+| [Testing summary](TESTING-SUMMARY.md) | Verification results and local evidence locations |
+| [Academic summary](ACADEMIC-SUMMARY.md) | Prototype approach, observed results, and limitations |
 
 ## Docker Compose
 
@@ -72,6 +80,37 @@ docker compose -p prop -f compose.yaml -f compose.demo.yaml down
 ```
 
 The deployment is an academic prototype. PostgreSQL, RabbitMQ, the inter-service calls, and domain decisions are real. The Kubernetes, Prometheus, and model registry APIs use synthetic data and simulated state. Startup ordering is for local demonstration. The M7 health gate and E01 smoke test passed on Ubuntu 24.04 with Docker Engine 29.3.0 and Compose 5.1.0. Windows Docker Desktop runtime verification is `NOT_TESTED`.
+
+### Optional build-only CA trust
+
+Use the default pinned builder and public Maven Central for a fresh checkout. If a local TLS interception policy prevents the builder from validating Maven Central, obtain approval for a CA-only Java trust store appropriate to that machine. Keep certificate validation enabled. Keep the trust store outside the checkout and use the existing optional BuildKit secret named `maven_truststore`.
+
+For example, create a local ignored file named `.env.build-ca` with the Compose override below. Set `PROP_MAVEN_CA_FILE` in your terminal to the location of the approved CA-only file. Use `export PROP_MAVEN_CA_FILE='<local-file>'` in Bash or `$env:PROP_MAVEN_CA_FILE = '<local-file>'` in PowerShell. PowerShell instructions are `NOT_TESTED`.
+
+```yaml
+services:
+  gateway: &build-ca
+    build:
+      secrets: [maven_truststore]
+  infrastructure-service: *build-ca
+  telemetry-service: *build-ca
+  forecasting-service: *build-ca
+  policy-service: *build-ca
+  planning-service: *build-ca
+  execution-service: *build-ca
+  kubernetes-stub: *build-ca
+  prometheus-stub: *build-ca
+  model-registry-stub: *build-ca
+secrets:
+  maven_truststore:
+    file: "${PROP_MAVEN_CA_FILE:?Set the approved local CA-only file}"
+```
+
+```text
+docker compose --parallel 1 -p prop -f compose.yaml -f .env.build-ca build
+```
+
+The Dockerfile mounts the trust store only for the Maven build step. Runtime Compose commands use the base file and optional demo overlay. Transfer the source and sanitized evidence separately from any local trust or credential material.
 
 ## Technology baseline
 
@@ -244,4 +283,4 @@ Invalid requests, denied access, and unknown resources use `application/problem+
 
 ## Prototype limitations
 
-The forecast is a deterministic demonstration using synthetic metrics and topology as context. Execution changes simulated replica state through the Kubernetes Stub. Full-system Compose and demo verification are pending. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.
+The forecast is a deterministic demonstration using synthetic metrics and topology as context. Execution changes simulated replica state through the Kubernetes Stub. The M8 full-system acceptance results apply to Ubuntu. Windows Docker Desktop and PowerShell verification remain open. Production availability, trained model accuracy, exactly-once messaging, and automatic crash reconciliation are outside scope. Spring Boot 3.5.x and Spring Cloud 2025.0.x have reached end of open-source support. The selected public releases retain known support and security limitations accepted for this local academic prototype.

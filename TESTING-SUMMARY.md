@@ -39,3 +39,11 @@ The first M7 E01 event included a JavaBean-derived `policy.valid` field. Executi
 Generated evidence is stored locally in `docs/evidence/`. The full audited run is under `m8-audit-1gofgacg/`, including its timestamped Bash report, request and response trace, full ID table, captured messages, independent schema recheck, and environment notes. Both M7 attempts are archived under `m7-preserved-PCZunx/`. The audit used its own expiring queue and removed it after the run. The original application queues and DLQs were preserved.
 
 Ubuntu M8 acceptance passed. PowerShell 7 was unavailable, so PowerShell parser and execution checks and Windows Docker Desktop verification are `NOT_TESTED`. The scripts assume one operator is using the demo fixtures during a run. The verification covers an academic prototype and simulated replica changes.
+
+## M9 delivery verification
+
+`./mvnw clean verify` passed from a clean export of accepted tracked source `3d952fc` in 1 min 6 s. The build used Maven 3.9.16, Java 21.0.5, the local artifact cache, and invocation-local public Maven Central settings with TLS validation. All 161 tests passed with zero failures, errors, or skips. All ten executable JARs, Bash syntax, and both Compose configurations were verified. The M8 Testcontainers profile and the full acceptance suite were prior verified runs.
+
+The read-only M9 snapshot showed 12 healthy containers, no active operations, and the prior E10 fixture at desired/ready `2/1`. Both project volumes and the original M7 failed-plan record and DLQ message remain. The deployment was left running. PowerShell and Windows remain `NOT_TESTED`.
+
+The local delivery bundle is `docs/evidence/m9-delivery-20261203T001844Z-F90Ffz/` and the sibling ZIP is available for separate transfer. The originals remain in their M7 and M8 directories. The bundle groups the original scenario evidence, sanitized regression and runtime results, final review, and lab summaries.
