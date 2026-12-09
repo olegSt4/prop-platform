@@ -17,7 +17,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.prop.planning.domain.DecisionEngine;
+import org.prop.planning.application.DecisionEngine;
 import org.prop.planning.domain.Plan;
 import org.prop.planning.integration.messaging.ConfirmedPlanPublisher;
 import org.prop.planning.persistence.PlanStore;

@@ -1,11 +1,11 @@
-package org.prop.stub.prometheus;
+package org.prop.stub.prometheus.domain;
 
 import java.util.List;
 
-record MetricFixture(List<Double> rps, List<Double> cpuPercent, List<Double> networkBytesPerSecond,
+public record MetricFixture(List<Double> rps, List<Double> cpuPercent, List<Double> networkBytesPerSecond,
                      int sampleAgeSeconds, int spacingSeconds) {
 
-    MetricFixture {
+    public MetricFixture {
         if (rps.size() != cpuPercent.size() || rps.size() != networkBytesPerSecond.size()) {
             throw new IllegalArgumentException("Metric series must have the same number of values.");
         }
@@ -14,7 +14,7 @@ record MetricFixture(List<Double> rps, List<Double> cpuPercent, List<Double> net
         networkBytesPerSecond = List.copyOf(networkBytesPerSecond);
     }
 
-    int size() {
+    public int size() {
         return rps.size();
     }
 }

@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.prop.planning.domain.DecisionEngine;
+import org.prop.planning.application.DecisionEngine;
 import org.prop.planning.persistence.PlanStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

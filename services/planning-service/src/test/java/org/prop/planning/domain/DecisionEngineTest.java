@@ -3,6 +3,7 @@ package org.prop.planning.domain;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.prop.planning.application.DecisionEngine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.prop.planning.PlanningFixtures.*;

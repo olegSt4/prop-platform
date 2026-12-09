@@ -12,7 +12,6 @@ import org.prop.forecasting.domain.Forecast.ModelConfig;
 import org.prop.forecasting.domain.Forecast.Prediction;
 import org.prop.forecasting.domain.Forecast.Topology;
 import org.prop.forecasting.domain.Forecast.WorkloadIdentity;
-import org.prop.forecasting.domain.ForecastingModel;
 import org.prop.forecasting.domain.MetricSample;
 import org.prop.forecasting.integration.http.ForecastInputs;
 import org.prop.forecasting.integration.messaging.ForecastPublisher;

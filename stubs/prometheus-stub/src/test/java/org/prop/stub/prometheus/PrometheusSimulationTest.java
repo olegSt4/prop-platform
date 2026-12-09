@@ -8,6 +8,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.prop.stub.prometheus.application.PrometheusSimulation;
+import org.prop.stub.prometheus.domain.MetricFixture;
+import org.prop.stub.prometheus.domain.MetricSample;
+import org.prop.stub.prometheus.domain.WorkloadIdentity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

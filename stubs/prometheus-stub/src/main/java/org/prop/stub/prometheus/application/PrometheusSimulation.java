@@ -1,4 +1,4 @@
-package org.prop.stub.prometheus;
+package org.prop.stub.prometheus.application;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -8,10 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.prop.stub.prometheus.domain.WorkloadIdentity;
+import org.prop.stub.prometheus.domain.MetricFixture;
+import org.prop.stub.prometheus.domain.MetricSample;
 import org.springframework.stereotype.Service;
 
 @Service
-class PrometheusSimulation {
+public class PrometheusSimulation {
 
     private static final MetricFixture DEFAULT_FIXTURE = new MetricFixture(
             List.of(200.0, 250.0, 300.0, 350.0, 400.0), List.of(30.0, 40.0, 50.0, 60.0, 70.0),
@@ -20,12 +23,12 @@ class PrometheusSimulation {
     private final Clock clock;
     private final Map<WorkloadIdentity, MetricFixture> fixtures = new HashMap<>();
 
-    PrometheusSimulation(Clock clock) {
+    public PrometheusSimulation(Clock clock) {
         this.clock = clock;
         reset();
     }
 
-    List<MetricSample> samples(WorkloadIdentity identity, int sampleCount) {
+    public List<MetricSample> samples(WorkloadIdentity identity, int sampleCount) {
         MetricFixture fixture = fixture(identity);
         if (sampleCount > fixture.size()) {
             throw new IllegalArgumentException("Requested sample count exceeds the available fixture values.");
@@ -40,12 +43,12 @@ class PrometheusSimulation {
         return samples;
     }
 
-    synchronized void configure(WorkloadIdentity identity, MetricFixture fixture) {
+    public synchronized void configure(WorkloadIdentity identity, MetricFixture fixture) {
         fixture(identity);
         fixtures.put(identity, fixture);
     }
 
-    synchronized void reset() {
+    public synchronized void reset() {
         fixtures.clear();
         for (String deployment : List.of("order-service", "payment-service", "inventory-service")) {
             fixtures.put(new WorkloadIdentity("demo-cluster", "shop", deployment), DEFAULT_FIXTURE);

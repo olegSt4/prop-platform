@@ -1,4 +1,4 @@
-package org.prop.stub.kubernetes;
+package org.prop.stub.kubernetes.application;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.prop.stub.kubernetes.domain.DeploymentIdentity;
+import org.prop.stub.kubernetes.domain.ExternalDeployment;
+import org.prop.stub.kubernetes.domain.Topology;
 import org.springframework.stereotype.Service;
 
 @Service
-class KubernetesSimulation {
+public class KubernetesSimulation {
 
     private static final String DEMO_CLUSTER = "demo-cluster";
     private static final String DENIED_CLUSTER = "demo-denied-cluster";
@@ -23,12 +26,12 @@ class KubernetesSimulation {
     private final Clock clock;
     private final Map<DeploymentIdentity, ReplicaProgress> deployments = new LinkedHashMap<>();
 
-    KubernetesSimulation(Clock clock) {
+    public KubernetesSimulation(Clock clock) {
         this.clock = clock;
         reset();
     }
 
-    void checkAccess(String clusterRef) {
+    public void checkAccess(String clusterRef) {
         if (DENIED_CLUSTER.equals(clusterRef)) {
             throw new AccessDenied();
         }
@@ -37,12 +40,12 @@ class KubernetesSimulation {
         }
     }
 
-    Topology topology(String clusterRef) {
+    public Topology topology(String clusterRef) {
         checkAccess(clusterRef);
         return TOPOLOGY;
     }
 
-    synchronized List<ExternalDeployment> discover(String clusterRef) {
+    public synchronized List<ExternalDeployment> discover(String clusterRef) {
         checkAccess(clusterRef);
         Instant now = clock.instant();
         return deployments.entrySet().stream()
@@ -51,11 +54,11 @@ class KubernetesSimulation {
                 .toList();
     }
 
-    synchronized ExternalDeployment deployment(DeploymentIdentity identity) {
+    public synchronized ExternalDeployment deployment(DeploymentIdentity identity) {
         return snapshot(identity, requireDeployment(identity), clock.instant());
     }
 
-    synchronized ExternalDeployment scale(DeploymentIdentity identity, int desiredReplicas) {
+    public synchronized ExternalDeployment scale(DeploymentIdentity identity, int desiredReplicas) {
         ReplicaProgress existing = requireDeployment(identity);
         Instant now = clock.instant();
         if (existing.desiredReplicas() == desiredReplicas) {
@@ -68,14 +71,14 @@ class KubernetesSimulation {
         return snapshot(identity, updated, now);
     }
 
-    synchronized void configure(DeploymentIdentity identity, int desiredReplicas, int readyReplicas,
+    public synchronized void configure(DeploymentIdentity identity, int desiredReplicas, int readyReplicas,
                                 int readinessDelaySeconds, boolean failReadiness) {
         requireDeployment(identity);
         deployments.put(identity, new ReplicaProgress(
                 desiredReplicas, readyReplicas, readinessDelaySeconds, failReadiness, null));
     }
 
-    synchronized void reset() {
+    public synchronized void reset() {
         deployments.clear();
         seed("order-service", 2);
         seed("payment-service", 1);
@@ -108,7 +111,7 @@ class KubernetesSimulation {
         }
     }
 
-    static class AccessDenied extends RuntimeException {
+    public static class AccessDenied extends RuntimeException {
         AccessDenied() {
             super("Access to the simulated cluster is denied.");
         }

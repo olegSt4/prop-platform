@@ -29,6 +29,7 @@ public class InfrastructureService {
         if (store.hasCluster(clusterRef)) {
             throw duplicate();
         }
+
         DiscoveredCluster discovery = kubernetes.discover(clusterRef);
         try {
             return store.register(clusterRef, name, discovery);

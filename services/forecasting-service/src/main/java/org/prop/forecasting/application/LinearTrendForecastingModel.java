@@ -1,4 +1,4 @@
-package org.prop.forecasting.domain;
+package org.prop.forecasting.application;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 import org.prop.forecasting.domain.Forecast.Prediction;
+import org.prop.forecasting.domain.MetricSample;
 import org.springframework.stereotype.Component;
 
 @Component

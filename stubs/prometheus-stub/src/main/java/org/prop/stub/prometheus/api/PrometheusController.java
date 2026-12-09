@@ -1,4 +1,4 @@
-package org.prop.stub.prometheus;
+package org.prop.stub.prometheus.api;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -11,6 +11,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+
+import org.prop.stub.prometheus.domain.MetricFixture;
+import org.prop.stub.prometheus.domain.MetricSample;
+import org.prop.stub.prometheus.application.PrometheusSimulation;
+import org.prop.stub.prometheus.domain.WorkloadIdentity;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;

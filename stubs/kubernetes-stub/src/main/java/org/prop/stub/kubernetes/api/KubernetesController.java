@@ -1,4 +1,4 @@
-package org.prop.stub.kubernetes;
+package org.prop.stub.kubernetes.api;
 
 import java.util.List;
 
@@ -6,6 +6,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
+
+import org.prop.stub.kubernetes.application.KubernetesSimulation;
+import org.prop.stub.kubernetes.domain.Topology;
+import org.prop.stub.kubernetes.domain.DeploymentIdentity;
+import org.prop.stub.kubernetes.domain.ExternalDeployment;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +27,7 @@ class KubernetesController {
 
     private static final String CLUSTER = "/clusters/{clusterRef}";
     private static final String DEPLOYMENT = CLUSTER + "/deployments/{namespace}/{name}";
+
     private final KubernetesSimulation simulation;
 
     KubernetesController(KubernetesSimulation simulation) {

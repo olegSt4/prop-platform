@@ -1,4 +1,4 @@
-package org.prop.planning.domain;
+package org.prop.planning.application;
 
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.prop.planning.domain.Plan;
 import org.springframework.stereotype.Component;
 
 import static org.prop.planning.domain.PlanningTypes.*;

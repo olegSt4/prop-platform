@@ -5,6 +5,9 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.prop.stub.kubernetes.application.KubernetesSimulation;
+import org.prop.stub.kubernetes.domain.DeploymentIdentity;
+import org.prop.stub.kubernetes.domain.ExternalDeployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

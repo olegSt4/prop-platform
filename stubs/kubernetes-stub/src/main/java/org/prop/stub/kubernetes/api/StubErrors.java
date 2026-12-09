@@ -1,7 +1,8 @@
-package org.prop.stub.prometheus;
+package org.prop.stub.kubernetes.api;
 
 import java.util.NoSuchElementException;
 
+import org.prop.stub.kubernetes.application.KubernetesSimulation;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -23,6 +24,11 @@ class StubErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalidRequest(IllegalArgumentException exception) {
         return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", exception.getMessage());
+    }
+
+    @ExceptionHandler(KubernetesSimulation.AccessDenied.class)
+    ProblemDetail accessDenied(KubernetesSimulation.AccessDenied exception) {
+        return problem(HttpStatus.FORBIDDEN, "ACCESS_DENIED", exception.getMessage());
     }
 
     @Override

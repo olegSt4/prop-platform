@@ -12,7 +12,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.prop.planning.application.InvalidEvent;
-import org.prop.planning.domain.DecisionEngine;
+import org.prop.planning.application.DecisionEngine;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
