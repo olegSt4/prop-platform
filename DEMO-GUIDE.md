@@ -1,6 +1,6 @@
 # PROP laboratory demonstration
 
-The accepted E01–E10 suite passed on Ubuntu Docker Engine in M8. The Windows Docker Desktop and PowerShell commands below are **NOT_TESTED** in the delivery environment.
+The recorded E01–E10 suite passed on Ubuntu Docker Engine before the Java package reorganization. See [TESTING-SUMMARY.md](TESTING-SUMMARY.md#compose-acceptance) for the results. Windows Docker Desktop and PowerShell syntax and execution remain **NOT_TESTED**.
 
 ## 1. Prepare a fresh checkout
 
@@ -44,7 +44,7 @@ Choose the cases below one at a time, or run the entire E01–E10 suite.
 
 The scripts discover UUIDs, reuse matching registration and policy history, and replace the demonstration workload fixtures after checking for in-flight work. E08 can wait for a previous cooldown to elapse. It then uses one unchanged 60-second policy for the scale-down prerequisite and the cooldown assertion.
 
-Capture the forecast ID and correlation ID printed after the manual trigger. The forecast response is `202 PUBLISHED` when publication is confirmed. Find the associated plan with `GET /api/v1/plans?correlationId=<id>` and the operation with `GET /api/v1/operations?planId=<id>` in Swagger UI. Compare the target with live counts from `GET /api/v1/workloads/{id}`. A diagnostic metric window is available under `GET /api/v1/metrics/{workloadId}/window`. The scripts record the observed state and expected-versus-actual checks in a new `docs/evidence/` run directory.
+Capture the forecast ID and correlation ID printed after the manual trigger. The forecast response is `202 PUBLISHED` when publication is confirmed. Find the associated plan with `GET /api/v1/plans?correlationId=<id>` and the operation with `GET /api/v1/operations?planId=<id>` in Swagger UI. Compare the target with live counts from `GET /api/v1/workloads/{id}`. A diagnostic metric window is available under `GET /api/v1/metrics/{workloadId}/window`. The scripts record the observed state and expected-versus-actual checks in a new `docs/evidence/` run directory excluded from Git.
 
 Point out the separate synchronous and asynchronous paths. REST retrieves inputs and state, RabbitMQ delivers events, and PostgreSQL preserves service-owned decisions and results. The Kubernetes, Prometheus, and Model Registry APIs simulate external systems. Swagger UI is the API explorer for this prototype.
 

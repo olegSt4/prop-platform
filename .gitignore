@@ -28,3 +28,6 @@ secrets/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Generated demonstration evidence
+/docs/evidence/

@@ -19,11 +19,11 @@ The tracked checkout includes the root Maven reactor and Wrapper, Java modules, 
 | Approved baseline specifications | Original relative paths in `docs/` |
 | Sanitized delivery evidence | A local directory such as `docs/evidence/` |
 
-The development workstation uses repository-local exclusions for `AGENTS.md` and `docs/`. A new clone does not inherit those rules. Keep the separate files outside the tracked tree, or reproduce the approved local exclusions before placing them in the checkout. Keep the original evidence backups intact. Create local settings anew on the laptop. Leave local environment files, workstation configuration, trust stores, credentials, and generated build outputs behind.
+The tracked `.gitignore` excludes `docs/evidence/`. To place the local instructions and specifications inside a new clone, add `/AGENTS.md` and `/docs/` to that clone's `.git/info/exclude`, or keep them outside the checkout. Keep the original evidence backups intact. Recreate local settings on the laptop and leave workstation trust stores, credentials, and build outputs behind.
 
 ## Docker Desktop and local configuration
 
-Use Docker Desktop in Linux-container mode with the Compose plugin and BuildKit. Check the CLI with `docker version` and `docker compose version`. The deployment defines 6.25 GiB of combined container memory limits. For a comfortable local run, allow roughly 8 GiB or more of memory available to Docker and 10 GiB or more of free disk for images, cache, and data. These are planning allowances. Actual use varies. The M9 Ubuntu snapshot used about 2.39 GiB across the running containers.
+Use Docker Desktop in Linux-container mode with the Compose plugin and BuildKit. Check the CLI with `docker version` and `docker compose version`. The deployment defines 6.25 GiB of combined container memory limits. For a comfortable local run, allow roughly 8 GiB or more of memory available to Docker and 10 GiB or more of free disk for images, cache, and data. These are planning allowances. Actual use varies. The [recorded delivery snapshot](TESTING-SUMMARY.md#earlier-delivery-verification) used about 2.39 GiB across the running containers.
 
 ```powershell
 Copy-Item .env.example .env
